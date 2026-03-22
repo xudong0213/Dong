@@ -1,0 +1,64 @@
+{% for e in entries %}
+  <div class="a4-page">
+    <div class="preview-title">安置款签收单</div>
+
+    <p class="preview-text" style="text-indent: 2em;">
+      今收到
+      {% if e.base_name %}
+        <span style="display:inline-block;min-width:105px;border-bottom:1px solid #111827;transform:translateY(-3px);height:10px;text-align:center;">{{ e.base_name }}</span>
+      {% else %}
+        ________
+      {% endif %}
+      征收基地，
+      {% if e.address %}
+        <span style="display:inline-block;min-width:165px;border-bottom:1px solid #111827;transform:translateY(-3px);height:10px;text-align:center;">{{ e.address }}</span>
+      {% else %}
+        ________
+      {% endif %}
+      。
+    </p>
+
+    <p class="preview-text">
+      （产权人或承租人）
+      {% if e.person %}
+        <span style="display:inline-block;min-width:120px;border-bottom:1px solid #111827;transform:translateY(-3px);height:10px;">{{ e.person }}</span>
+      {% else %}
+        ________
+      {% endif %}
+      （户）房屋征收补偿款人民币（小写）：
+      {% if e.amount_small %}
+        <span style="display:inline-block;min-width:120px;border-bottom:1px solid #111827;transform:translateY(-3px);height:10px;">{{ e.amount_small }}</span>
+      {% else %}
+        ________
+      {% endif %}
+      （大写）：<span style="display:inline-block;min-width:260px;border-bottom:1px solid #111827;transform:translateY(-3px);height:10px;">{{ e.amount_big }}</span>，
+      并收取房屋征收补偿安置协议原件壹份。
+    </p>
+
+    <p class="preview-text">
+      协议编号：
+      {% if e.protocol_number %}
+        <span style="display:inline-block;min-width:120px;border-bottom:1px solid #111827;transform:translateY(-3px);height:10px;">{{ e.protocol_number }}</span>
+      {% else %}
+        <span>________</span>
+      {% endif %}
+      。
+    </p>
+
+    <p class="preview-text">
+      并收到了房屋征收补偿安置协议原件壹份，对上述签收事宜无异议。
+    </p>
+
+    <div style="margin-top: 22px; text-align: right;">
+      <div class="preview-text" style="margin:0;">
+        签收确认人：<span class="sign-line"></span>
+      </div>
+      <div class="preview-text date-line" style="margin:0;">
+        年<span style="display:inline-block;min-width:60px;border-bottom:1px solid #111827;transform:translateY(-3px);height:10px;margin:0 4px;"></span>月
+        <span style="display:inline-block;min-width:60px;border-bottom:1px solid #111827;transform:translateY(-3px);height:10px;margin:0 4px;"></span>日
+        <span style="display:inline-block;min-width:60px;border-bottom:1px solid #111827;transform:translateY(-3px);height:10px;margin:0 4px;"></span>
+      </div>
+    </div>
+  </div>
+{% endfor %}
+

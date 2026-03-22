@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{{ title }}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}" />
+    <link rel="stylesheet" href="{{ url_for('static', filename='signing.css') }}" />
+  </head>
+  <body>
+    <div class="page">
+      <div class="topbar">
+        <h1>{{ title }}</h1>
+        <a class="back-link" href="{{ url_for('index') }}">返回首页</a>
+      </div>
+
+      <div class="form-card">
+        <div class="section-title">手动录入（最多 10 条）</div>
+        <div class="row-grid" style="grid-template-columns: repeat(12, minmax(0, 1fr));">
+          <div class="field" style="grid-column: span 2;">
+            <label>基地名</label>
+          </div>
+          <div class="field" style="grid-column: span 3;">
+            <label>地址</label>
+          </div>
+          <div class="field" style="grid-column: span 2;">
+            <label>产权人或承租人</label>
+          </div>
+          <div class="field" style="grid-column: span 2;">
+            <label>协议编号</label>
+          </div>
+          <div class="field" style="grid-column: span 2;">
+            <label>补偿金额小写</label>
+          </div>
+          <div class="field" style="grid-column: span 1;">
+            <label>操作</label>
+          </div>
+        </div>
+
+        <div id="rows"></div>
+
+        <div class="actions-bar">
+          <button id="addRowBtn" class="btn-secondary" type="button">添加一条内容</button>
+          <button id="previewBtn" class="btn-secondary" type="button">生成预览内容</button>
+          <button id="generateBtn" class="btn-secondary" type="button">全部生成Word并下载</button>
+          <div id="status" class="status-pill muted"></div>
+        </div>
+
+        <div class="section-title">Excel 批量上传生成</div>
+        <div class="actions-bar excel-bar">
+          <input id="excelInput" type="file" accept=".xlsx,.xls" />
+          <button id="excelBtn" class="btn-secondary" type="button">上传Excel并批量生成</button>
+        </div>
+
+        <p class="helper-text">
+          最多支持添加 10 条内容；每条内容会单独生成一份 A4 大小的 Word（打包下载为 zip）。
+        </p>
+      </div>
+
+      <div class="preview-wrap">
+        <div class="preview-scroll" id="previewScroll">
+          <!-- 服务端返回的 A4 预览会插到这里 -->
+          <div id="previewRoot" class="muted">点击“生成预览内容”查看效果。</div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      const MAX = 10;
+      const rowsEl = document.getElementById('rows');
+      const addRowBtn = document.getElementById('addRowBtn');
+      const previewBtn = document.getElementById('previewBtn');
+      const generateBtn = document.getElementById('generateBtn');
+      const excelInput = document.getElementById('excelInput');
+      const excelBtn = document.getElementById('excelBtn');
+      const statusEl = document.getElementById('status');
+      const previewRoot = document.getElementById('previewRoot');
+
+      function escapeHtml(s) {
+        return String(s ?? '')
+          .replaceAll('&', '&amp;')
+          .replaceAll('<', '&lt;')
+          .replaceAll('>', '&gt;')
+          .replaceAll('"', '&quot;')
+          .replaceAll("'", '&#39;');
+      }
+
+      function updateButtons() {
+        const count = rowsEl.querySelectorAll('[data-row="1"]').length;
+        addRowBtn.disabled = count >= MAX;
+        statusEl.textContent = `当前已填写：${count} / ${MAX}`;
+
+        // 至少保留一条；当只剩 1 条时，禁止删除
+        const delBtns = rowsEl.querySelectorAll('[data-del="1"]');
+        delBtns.forEach((btn) => {
+          if (count <= 1) {
+            btn.style.opacity = '0.45';
+            btn.style.pointerEvents = 'none';
+          } else {
+            btn.style.opacity = '1';
+            btn.style.pointerEvents = 'auto';
+          }
+        });
+      }
+
+      function createRow(data) {
+        const row = document.createElement('div');
+        row.dataset.row = '1';
+        row.style.display = 'grid';
+        row.style.gridTemplateColumns = 'repeat(12, minmax(0, 1fr))';
+        row.style.gap = '10px';
+        row.style.alignItems = 'center';
+        row.style.marginBottom = '10px';
+
+        row.innerHTML = `
+          <div class="field" style="grid-column: span 2;">
+            <input name="base_name" placeholder="例如：华路地块" value="${escapeHtml(data?.base_name || '')}" />
+          </div>
+          <div class="field" style="grid-column: span 3;">
+            <input name="address" placeholder="例如：东街162弄2号" value="${escapeHtml(data?.address || '')}" />
+          </div>
+          <div class="field" style="grid-column: span 2;">
+            <input name="person" placeholder="例如：陈琦萍" value="${escapeHtml(data?.person || '')}" />
+          </div>
+          <div class="field" style="grid-column: span 2;">
+            <input name="protocol_number" placeholder="例如：ZH-J0516" value="${escapeHtml(data?.protocol_number || '')}" />
+          </div>
+          <div class="field" style="grid-column: span 2;">
+            <input name="amount_small" placeholder="例如：3576806.09" value="${escapeHtml(data?.amount_small || '')}" />
+          </div>
+          <div class="field" style="grid-column: span 1;">
+            <button class="btn-danger" type="button" data-del="1" ${rowsEl.querySelectorAll('[data-row="1"]').length <= 1 ? 'style="opacity:0.45;pointer-events:none;"' : ''}>
+              删除
+            </button>
+          </div>
+        `;
+
+        const delBtn = row.querySelector('[data-del="1"]');
+        delBtn.addEventListener('click', () => {
+          row.remove();
+          updateButtons();
+        });
+
+        return row;
+      }
+
+      function getEntries() {
+        const list = [];
+        const nodes = rowsEl.querySelectorAll('[data-row="1"]');
+        nodes.forEach((row) => {
+          const q = (name) => row.querySelector(`input[name="${name}"]`).value;
+          list.push({
+            base_name: q('base_name'),
+            address: q('address'),
+            person: q('person'),
+            protocol_number: q('protocol_number'),
+            amount_small: q('amount_small')
+          });
+        });
+        return list.filter(e => (e.base_name || e.address || e.person || e.protocol_number || e.amount_small));
+      }
+
+      function init() {
+        rowsEl.innerHTML = '';
+        rowsEl.appendChild(createRow({}));
+        updateButtons();
+      }
+
+      addRowBtn.addEventListener('click', () => {
+        const count = rowsEl.querySelectorAll('[data-row="1"]').length;
+        if (count >= MAX) return;
+        rowsEl.appendChild(createRow({}));
+        // 重新修正删除按钮可用性（至少保留一条）
+        updateButtons();
+      });
+
+      previewBtn.addEventListener('click', async () => {
+        const entries = getEntries();
+        if (!entries.length) {
+          statusEl.textContent = '请至少填写 1 条内容';
+          return;
+        }
+
+        statusEl.textContent = '正在生成预览...';
+        const resp = await fetch('/signing/preview', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ entries })
+        });
+
+        if (!resp.ok) {
+          const msg = await resp.text();
+          statusEl.textContent = '预览生成失败：' + msg;
+          return;
+        }
+
+        const html = await resp.text();
+        previewRoot.innerHTML = html;
+        statusEl.textContent = '预览已生成';
+      });
+
+      generateBtn.addEventListener('click', async () => {
+        const entries = getEntries();
+        if (!entries.length) {
+          statusEl.textContent = '请至少填写 1 条内容';
+          return;
+        }
+
+        statusEl.textContent = '正在生成 Word 并打包...';
+        const resp = await fetch('/signing/generate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ entries })
+        });
+
+        if (!resp.ok) {
+          const text = await resp.text();
+          statusEl.textContent = '生成失败：' + text;
+          return;
+        }
+
+        const blob = await resp.blob();
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = '安置款签收单_A4.zip';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        window.URL.revokeObjectURL(url);
+        statusEl.textContent = '下载已开始';
+      });
+
+      excelBtn.addEventListener('click', async () => {
+        if (!excelInput.files || excelInput.files.length === 0) {
+          statusEl.textContent = '请先选择 Excel 文件（.xlsx 或 .xls）';
+          return;
+        }
+
+        const file = excelInput.files[0];
+        statusEl.textContent = '正在读取 Excel...';
+
+        const fd = new FormData();
+        fd.append('file', file);
+
+        try {
+          const resp = await fetch('/signing/generate_from_excel', {
+            method: 'POST',
+            body: fd
+          });
+
+          if (!resp.ok) {
+            const text = await resp.text();
+            statusEl.textContent = '批量生成失败：' + text;
+            return;
+          }
+
+          const blob = await resp.blob();
+          const url = window.URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = '安置款签收单_from_excel_A4.zip';
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          window.URL.revokeObjectURL(url);
+          statusEl.textContent = '下载已开始';
+        } catch (e) {
+          statusEl.textContent = '批量生成失败：' + String(e);
+        }
+      });
+
+      init();
+    </script>
+  </body>
+</html>
+

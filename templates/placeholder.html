@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{{ title }}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}" />
+  </head>
+  <body>
+    <div class="page">
+      <header class="header">
+        <h1>{{ title }}</h1>
+        <p class="sub">{{ subtitle }}</p>
+      </header>
+
+      <main class="content">
+        <div class="panel">
+          <p class="desc">{{ description }}</p>
+          <p class="hint">下一步：我们会先把需要的输入字段、生成模板、以及输出格式（如 Word/PDF/Excel）确认清楚。</p>
+          <div class="actions">
+            <a class="btn" href="{{ url_for('index') }}">返回首页</a>
+          </div>
+        </div>
+      </main>
+
+      <footer class="footer">
+        <span>文书生成工具</span>
+      </footer>
+    </div>
+  </body>
+</html>
+

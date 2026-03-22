@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{{ title }}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}" />
+    <link rel="stylesheet" href="{{ url_for('static', filename='signing.css') }}" />
+  </head>
+  <body>
+    <div class="page">
+      <div class="topbar">
+        <h1>{{ title }}</h1>
+        <a class="back-link" href="{{ url_for('index') }}">返回首页</a>
+      </div>
+
+      {% if not template_ok %}
+      <div class="form-card" style="border-color: #f59e0b; margin-bottom: 12px;">
+        <p class="helper-text" style="color: #b45309;">
+          未检测到模板 <code>assets/bag_cover_template.docx</code>。请将「送审封面模板.docx」复制到该路径并命名为 <code>bag_cover_template.docx</code> 后刷新。
+        </p>
+      </div>
+      {% endif %}
+
+      <div class="form-card">
+        <div class="section-title">Excel 批量生成送审封面</div>
+        <p class="helper-text">
+          本页<strong>仅支持上传 Excel</strong>，所有模板变量均由表格每行数据填入；不提供网页手动录入。
+          模板为项目内 <code>assets/bag_cover_template.docx</code>（与当前送审封面 Word 一致）。
+        </p>
+        <p class="helper-text">
+          Word 模板里的占位符须与程序传入的变量名一致。当前模板使用：
+          <code>xiangmumingchen、dijidazu、jiandai_hao、name、address、jingbanren、dazu、neiqin、qianyueriqi、songshenriqi</code>。
+          Excel 列「基地标段」会填入 <code>dijidazu</code>；「送审日期」会填入 <code>songshenriqi</code>（与模板一致）。
+        </p>
+
+        <div class="actions-bar excel-bar">
+          <input id="excelInput" type="file" accept=".xlsx,.xls" {% if not template_ok %}disabled{% endif %} />
+          <button id="excelBtn" class="btn-secondary" type="button" {% if not template_ok %}disabled{% endif %}>上传 Excel 并批量生成</button>
+          <a class="btn-secondary" href="{{ url_for('bag_download_template') }}" style="display:inline-flex;align-items:center;">下载当前 Word 模板</a>
+          <div id="status" class="status-pill muted"></div>
+        </div>
+
+        <p class="helper-text">
+          <strong>必需列：</strong>件袋号、产权人/租赁人、地址、经办人、大组（「大组」会做向下填充 <code>ffill</code>）。<br />
+          <strong>可选列：</strong>基地标段（→ 模板 <code>dijidazu</code>）、送审日期（→ <code>songshenriqi</code>，无列或空则用生成当天）、
+          项目名称（→ <code>xiangmumingchen</code>）、内勤（→ <code>neiqin</code>）、签约日期（→ <code>qianyueriqi</code>）。<br />
+          <strong>产权人列</strong>支持表头：产权人/租赁人、产权人、租赁人、被征收人、姓名。<br />
+          单次最多 <strong>500</strong> 行；每行生成一个 Word，打包为 zip 下载。
+        </p>
+      </div>
+    </div>
+
+    <script>
+      const excelInput = document.getElementById('excelInput');
+      const excelBtn = document.getElementById('excelBtn');
+      const statusEl = document.getElementById('status');
+      const templateOk = {{ 'true' if template_ok else 'false' }};
+
+      if (templateOk) {
+        statusEl.textContent = '请选择 Excel 文件';
+      } else {
+        statusEl.textContent = '请先放置模板文件';
+      }
+
+      excelBtn.addEventListener('click', async () => {
+        if (!templateOk) return;
+        if (!excelInput.files || excelInput.files.length === 0) {
+          statusEl.textContent = '请先选择 Excel（.xlsx / .xls）';
+          return;
+        }
+        statusEl.textContent = '正在读取 Excel 并生成…';
+        const fd = new FormData();
+        fd.append('file', excelInput.files[0]);
+        try {
+          const resp = await fetch('/bag/generate_from_excel', { method: 'POST', body: fd });
+          if (!resp.ok) {
+            statusEl.textContent = '生成失败：' + (await resp.text());
+            return;
+          }
+          const blob = await resp.blob();
+          const url = window.URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = '送审封面_from_excel.zip';
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          window.URL.revokeObjectURL(url);
+          statusEl.textContent = '下载已开始';
+        } catch (e) {
+          statusEl.textContent = '生成失败：' + String(e);
+        }
+      });
+    </script>
+  </body>
+</html>

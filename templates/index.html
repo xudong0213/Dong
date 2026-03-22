@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>文书生成工具</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}" />
+  </head>
+  <body>
+    <div class="page">
+      <header class="header">
+        <h1>文书生成工具</h1>
+        <p class="sub">选择一个功能按钮开始</p>
+      </header>
+
+      <main class="content">
+        <div class="grid">
+          <a class="card" href="{{ url_for('signing') }}">
+            <div class="card-title">安置款签收单生成</div>
+            <div class="card-desc">录入或 Excel 批量生成安置款签收单（Word）</div>
+          </a>
+
+          <a class="card" href="{{ url_for('bag') }}">
+            <div class="card-title">件袋封面生成</div>
+            <div class="card-desc">送审封面：仅 Excel 上传批量套模板生成 Word</div>
+          </a>
+
+          <a class="card" href="{{ url_for('fee') }}">
+            <div class="card-title">费用发放单生成</div>
+            <div class="card-desc">功能开发中</div>
+          </a>
+        </div>
+      </main>
+
+      <footer class="footer">
+        <span>本地运行：在项目目录执行 <code>python app.py</code> 后访问 <code>http://127.0.0.1:5000</code></span>
+      </footer>
+    </div>
+  </body>
+</html>
